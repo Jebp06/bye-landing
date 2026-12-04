@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/con-lupa", "destination": "/index.html" },
+    { "source": "/sin-lupa", "destination": "/index.html" }
+  ]
+}
