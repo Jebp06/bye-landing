@@ -34,7 +34,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .hl{color:var(--turquesa)}
 .eyebrow{font:600 12px/1 var(--f-text);letter-spacing:.14em;text-transform:uppercase;color:var(--brillo)}
 .lead{font-size:clamp(17px,1.6vw,20px);color:var(--gris-oscuro);max-width:60ch}
-.h-xl{font-size:clamp(40px,6.4vw,84px)}
+.h-xl{font-size:clamp(38px,min(5.8vw,9.5vh),82px)}
 .h-l{font-size:clamp(32px,4.6vw,58px)}
 .h-m{font-size:clamp(24px,3vw,36px)}
 .btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:999px;font:600 15px/1 var(--f-text);text-decoration:none;transition:transform .25s var(--ease),box-shadow .25s,background .25s}
@@ -137,6 +137,12 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .hint .dotp{width:8px;height:8px;border-radius:50%;background:var(--turquesa);animation:pulse 1.6s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(45,212,191,.6)}100%{box-shadow:0 0 0 12px rgba(45,212,191,0)}}
 @media (hover:none){.hero{cursor:auto}}
+@media (max-width:1280px),(max-height:760px){.hcard{width:180px;padding:12px 14px}.hcard b{font-size:18px}}
+/* Modo "franja": si las tarjetas no caben alrededor del texto, se ordenan en una fila debajo */
+.hero.band .hero-copy{padding-bottom:210px}
+.hero.band .hcard{top:auto;bottom:36px;width:calc(23% - 8px)}
+.hero.band .hcard:nth-child(1){left:2%}.hero.band .hcard:nth-child(2){left:26.5%}.hero.band .hcard:nth-child(3){left:51%}.hero.band .hcard:nth-child(4){left:75.5%}
+.hero.band .hcard:nth-child(n+5){display:none}
 @media (max-width:760px){
   .hcard{width:44%;font-size:12px;top:auto;bottom:34px}.hcard b{font-size:16px}.hcard.m-hide{display:none}
   .hcard:nth-child(1){left:4%;bottom:150px}.hcard:nth-child(2){left:52%;bottom:150px}.hcard:nth-child(3){left:4%}.hcard:nth-child(4){left:52%}
@@ -844,8 +850,31 @@ const heroLens = makeLens(hero, {
   idle: 1800,
   onFrame: s => { if (s.user && !hero.classList.contains("seen")) hero.classList.add("seen"); }
 });
-const setR = () => hero.style.setProperty("--r", (innerWidth < 760 ? 74 : 104) + "px");
-setR(); addEventListener("resize", setR, { passive: true });
+// Se adapta a cualquier pantalla: la lupa escala con el tamaño de la ventana
+// y se esconden las tarjetas que choquen con el texto (pantallas pequeñas o con zoom).
+const fitHero = () => {
+  hero.style.setProperty("--r", Math.round(clamp(Math.min(innerWidth, innerHeight) * 0.11, 62, 104)) + "px");
+  const fog = $$('[data-hero-cards="fog"] .hcard'), clr = $$('[data-hero-cards="clear"] .hcard');
+  const check = () => {
+    let hidden = 0;
+    fog.forEach((c, i) => { c.style.visibility = ""; clr[i].style.visibility = ""; });
+    const pad = 18, hr = hero.getBoundingClientRect();
+    const blocks = $$(".hero-copy > *").map(e => { const r = e.getBoundingClientRect(); return { l: r.left - pad, r: r.right + pad, t: r.top - pad - 26, b: r.bottom + pad }; });
+    fog.forEach((c, i) => {
+      const r = c.getBoundingClientRect();
+      if (!r.width) return;
+      const out = r.left < hr.left || r.right > hr.right || r.top < hr.top + 64 || r.bottom > hr.bottom;
+      const hit = blocks.some(k => r.left < k.r && r.right > k.l && r.top < k.b && r.bottom > k.t);
+      if (hit || out) { hidden++; c.style.visibility = "hidden"; clr[i].style.visibility = "hidden"; }
+    });
+    return hidden;
+  };
+  hero.classList.remove("band");
+  if (check() > 2 && innerWidth >= 760) { hero.classList.add("band"); check(); }
+};
+let fitT; const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fitHero, 120); };
+fitHero(); addEventListener("resize", fitSoon, { passive: true });
+document.fonts && document.fonts.ready.then(fitHero);
 if (matchMedia("(hover:none)").matches) $("[data-hint]").textContent = "Toca y arrastra la lupa";
 
 /* ---------- Nav + lupa de progreso ---------- */
